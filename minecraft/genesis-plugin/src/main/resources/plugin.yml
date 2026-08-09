@@ -1,0 +1,14 @@
+name: GenesisPlugin
+version: '${version}'
+main: com.genesis.plugin.GenesisPlugin
+api-version: '1.20'
+author: PROJECT GENESIS
+description: Minecraft-side interface for PROJECT GENESIS (players, economy, claims).
+
+commands:
+  genesis:
+    description: Show PROJECT GENESIS info.
+  balance:
+    description: Show your $G wallet balance.
+  claim:
+    description: Claim your Daily Claim of $G.

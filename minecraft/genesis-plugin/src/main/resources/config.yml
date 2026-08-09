@@ -1,0 +1,3 @@
+api:
+  url: "http://localhost:4000"
+  key: "change-me-shared-secret"
