@@ -69,4 +69,39 @@ d("player -> daily claim -> contract flow (integration)", () => {
     // 500 (daily claim) + 300 (contract reward) = 800
     expect(executorWallet.body.balance).toBe("800");
   });
+
+  it("supports primary land purchase (burns price, sets owner) and resale (transfers to seller)", async () => {
+    const plot = await request(app)
+      .post("/api/v1/land")
+      .set("x-genesis-api-key", process.env.GENESIS_API_KEY ?? "ci-test-secret")
+      .send({ x: 100, y: 64, z: 200, price: "700" });
+    expect(plot.status).toBe(201);
+    const landId = plot.body.id;
+
+    // playerA has 800 from the previous test's flow.
+    const purchased = await request(app)
+      .post(`/api/v1/land/${landId}/purchase`)
+      .send({ playerId: playerAId });
+    expect(purchased.status).toBe(200);
+    expect(purchased.body.ownerId).toBe(playerAId);
+
+    const buyerWalletAfterPrimary = await request(app).get(`/api/v1/player/${playerAId}/wallet`);
+    // 800 - 700 (burned, no seller) = 100
+    expect(buyerWalletAfterPrimary.body.balance).toBe("100");
+
+    const listed = await request(app)
+      .post(`/api/v1/land/${landId}/list-for-sale`)
+      .send({ playerId: playerAId, price: "100" });
+    expect(listed.status).toBe(200);
+    expect(listed.body.forSale).toBe(true);
+
+    // playerB has 200 $G left over from the earlier contract flow
+    // (500 claimed - 300 paid out as the contract reward), enough to
+    // cover this 100 $G resale.
+    const resale = await request(app)
+      .post(`/api/v1/land/${landId}/purchase`)
+      .send({ playerId: playerBId });
+    expect(resale.status).toBe(200);
+    expect(resale.body.ownerId).toBe(playerBId);
+  });
 });

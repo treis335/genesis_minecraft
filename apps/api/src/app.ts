@@ -5,6 +5,7 @@ import { playersRouter } from "./routes/players";
 import { claimRouter } from "./routes/claim";
 import { economyRouter } from "./routes/economy";
 import { contractsRouter } from "./routes/contracts";
+import { landRouter } from "./routes/land";
 import { errorHandler } from "./middleware/errorHandler";
 
 export function createApp() {
@@ -20,6 +21,7 @@ export function createApp() {
   app.use("/api/v1/claim", claimRouter);
   app.use("/api/v1/economy", economyRouter);
   app.use("/api/v1/contracts", contractsRouter);
+  app.use("/api/v1/land", landRouter);
 
   app.use((_req, res) => res.status(404).json({ error: "not_found" }));
   app.use(errorHandler);

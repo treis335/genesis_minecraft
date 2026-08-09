@@ -13,8 +13,11 @@ Tracking against the milestones defined in the master prompt (§58).
       against a live Paper server.
 - [x] **Milestone 3 — Economy**: currency, wallet, ledger, taxes/burns
       (fee-on-transfer), daily claim, economy analytics endpoint.
-- [ ] **Milestone 4 — Land**: schema exists (`Land` model); purchase/sale
-      flow, permissions enforcement, and API routes not yet built.
+- [x] **Milestone 4 — Land**: browse/get, admin plot creation, primary
+      purchase (burns price — money sink), owner resale with marketplace
+      fee, list-for-sale. Permission *storage* exists (`permissions` JSON
+      set on purchase); permission *enforcement* against in-game build/break
+      actions happens once the plugin sends those events (Milestone 2 follow-up).
 - [~] **Milestone 5 — Jobs**: contracts (create/accept/complete) implemented.
       Professions and reputation effects not yet built.
 - [~] **Milestone 6 — Companies**: schema + membership model exist. Creation
@@ -28,8 +31,8 @@ Legend: `[x]` done · `[~]` partially done · `[ ]` not started.
 
 ## Immediate next steps
 
-1. Land ownership API (`POST /api/v1/land/purchase`, permissions).
-2. Company creation + treasury endpoints.
-3. Marketplace listings with the existing `transferMoney` fee mechanism.
-4. Minimal Next.js web app reading from the existing API.
-5. Build and smoke-test the Minecraft plugin against a real Paper server.
+1. Company creation + treasury endpoints.
+2. Marketplace listings with the existing `transferMoney` fee mechanism.
+3. Minimal Next.js web app reading from the existing API.
+4. Build and smoke-test the Minecraft plugin against a real Paper server.
+5. Land build/break permission enforcement wired into the plugin.
