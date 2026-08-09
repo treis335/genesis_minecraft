@@ -1,0 +1,223 @@
+// PROJECT GENESIS — Database Schema (MVP)
+// Money is stored as BigInt in the smallest unit (1 $G = 1 unit, integer only, no floats).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// PLAYERS
+// ---------------------------------------------------------------------------
+
+model Player {
+  id           String   @id @default(uuid())
+  minecraftUid String   @unique // Minecraft UUID
+  username     String   @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  isPremium Boolean @default(false)
+  reputation Int    @default(0)
+
+  wallet       Wallet?
+  dailyClaims  DailyClaim[]
+  landsOwned   Land[]
+  companiesOwned Company[]     @relation("CompanyOwner")
+  companyMemberships CompanyMember[]
+  contractsCreated  Contract[] @relation("ContractCreator")
+  contractsExecuted Contract[] @relation("ContractExecutor")
+
+  @@map("players")
+}
+
+// ---------------------------------------------------------------------------
+// ECONOMY: WALLET + LEDGER
+// ---------------------------------------------------------------------------
+
+model Wallet {
+  id       String @id @default(uuid())
+  playerId String @unique
+  player   Player @relation(fields: [playerId], references: [id])
+
+  // Denormalized balance for fast reads. Source of truth is still the
+  // EconomyEvent ledger — balance MUST always equal the sum of ledger
+  // effects for this wallet. Recomputable at any time for auditing.
+  balance BigInt @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  eventsFrom EconomyEvent[] @relation("EventFrom")
+  eventsTo   EconomyEvent[] @relation("EventTo")
+
+  @@map("wallets")
+}
+
+enum EconomyEventType {
+  MONEY_CREATED
+  MONEY_TRANSFERRED
+  MONEY_BURNED
+  MONEY_TAXED
+  MONEY_REWARDED
+  MONEY_SPENT
+}
+
+// Append-only, immutable ledger. Every single balance change in the
+// entire game MUST be represented by exactly one EconomyEvent row.
+// Never mutate or delete rows here.
+model EconomyEvent {
+  id        String           @id @default(uuid())
+  type      EconomyEventType
+  amount    BigInt // always positive; direction implied by type + from/to
+  reason    String
+  context   Json? // free-form structured context (contractId, itemId, etc)
+  actor     String? // who/what triggered this (playerId, system, aiAgentId)
+  reference String? // idempotency / external reference key
+
+  fromWalletId String?
+  fromWallet   Wallet? @relation("EventFrom", fields: [fromWalletId], references: [id])
+
+  toWalletId String?
+  toWallet   Wallet? @relation("EventTo", fields: [toWalletId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([type])
+  @@index([createdAt])
+  @@index([reference])
+  @@map("economy_events")
+}
+
+model DailyClaim {
+  id        String   @id @default(uuid())
+  playerId  String
+  player    Player   @relation(fields: [playerId], references: [id])
+  amount    BigInt
+  claimedAt DateTime @default(now())
+
+  // Prevents double claims within the same 24h window at the DB level.
+  @@index([playerId, claimedAt])
+  @@map("daily_claims")
+}
+
+// ---------------------------------------------------------------------------
+// LAND
+// ---------------------------------------------------------------------------
+
+model Land {
+  id       String  @id @default(uuid())
+  planet   String  @default("genesis-prime")
+  region   String?
+  x        Int
+  y        Int
+  z        Int
+
+  ownerId   String?
+  owner     Player? @relation(fields: [ownerId], references: [id])
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  price       BigInt  @default(0)
+  forSale     Boolean @default(false)
+  permissions Json    @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([planet, x, y, z])
+  @@map("lands")
+}
+
+// ---------------------------------------------------------------------------
+// COMPANIES
+// ---------------------------------------------------------------------------
+
+model Company {
+  id      String @id @default(uuid())
+  name    String @unique
+  ownerId String
+  owner   Player @relation("CompanyOwner", fields: [ownerId], references: [id])
+
+  capital    BigInt @default(0)
+  reputation Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members   CompanyMember[]
+  lands     Land[]
+  contracts Contract[]
+
+  @@map("companies")
+}
+
+model CompanyMember {
+  id        String  @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+  playerId  String
+  player    Player  @relation(fields: [playerId], references: [id])
+  role      String  @default("employee")
+  salary    BigInt  @default(0)
+
+  joinedAt DateTime @default(now())
+
+  @@unique([companyId, playerId])
+  @@map("company_members")
+}
+
+// ---------------------------------------------------------------------------
+// CONTRACTS
+// ---------------------------------------------------------------------------
+
+enum ContractStatus {
+  OPEN
+  ACCEPTED
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+model Contract {
+  id          String         @id @default(uuid())
+  creatorId   String
+  creator     Player         @relation("ContractCreator", fields: [creatorId], references: [id])
+  executorId  String?
+  executor    Player?        @relation("ContractExecutor", fields: [executorId], references: [id])
+  companyId   String?
+  company     Company?       @relation(fields: [companyId], references: [id])
+
+  title        String
+  description  String
+  requirements Json
+  reward       BigInt
+  status       ContractStatus @default(OPEN)
+  deadline     DateTime?
+
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  completedAt DateTime?
+
+  @@index([status])
+  @@map("contracts")
+}
+
+// ---------------------------------------------------------------------------
+// AUDIT
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actor     String
+  action    String
+  target    String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
