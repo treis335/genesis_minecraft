@@ -1,0 +1,20 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.log
+coverage/
+.DS_Store
+.vscode/
+.idea/
+*.tsbuildinfo
+
+# Java / Gradle
+.gradle/
+build/
+!minecraft/genesis-plugin/build.gradle.kts
+
+# Prisma generated client (regenerated via `prisma generate`)
+packages/database/node_modules/.prisma/
+

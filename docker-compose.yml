@@ -1,0 +1,55 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-genesis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-genesis}
+      POSTGRES_DB: ${POSTGRES_DB:-genesis}
+    ports:
+      - "5432:5432"
+    volumes:
+      - genesis_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-genesis}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-genesis}:${POSTGRES_PASSWORD:-genesis}@db:5432/${POSTGRES_DB:-genesis}?schema=public
+      REDIS_URL: redis://redis:6379
+      API_PORT: 4000
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      GENESIS_API_KEY: ${GENESIS_API_KEY:-change-me-shared-secret}
+      DAILY_CLAIM_AMOUNT: ${DAILY_CLAIM_AMOUNT:-500}
+      MARKETPLACE_FEE_PERCENT: ${MARKETPLACE_FEE_PERCENT:-5}
+    ports:
+      - "4000:4000"
+
+volumes:
+  genesis_db_data:
